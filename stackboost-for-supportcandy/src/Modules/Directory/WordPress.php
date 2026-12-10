@@ -284,13 +284,18 @@ class WordPress {
 		$has_directory_block     = is_a( $post, 'WP_Post' ) && has_block( 'stackboost/directory', $post );
 		$has_directory_feature   = $has_directory_shortcode || $has_directory_block;
 
-		$has_ticket_shortcode    = is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'wpsc_ticket' );
+		$has_ticket_shortcode    = is_a( $post, 'WP_Post' ) && (
+			has_shortcode( $post->post_content, 'wpsc_ticket' ) ||
+			has_shortcode( $post->post_content, 'supportcandy' ) ||
+			has_shortcode( $post->post_content, 'wpsc_open_ticket' )
+		);
 
 		// Enqueue Util Script (Shared functionality like Copy to Clipboard, Toast).
 		// Load if either the Directory or the Ticket Widget is present.
 		if ( $has_directory_feature || $has_ticket_shortcode ) {
 			wp_enqueue_style( 'stackboost-util' );
 			wp_enqueue_script( 'stackboost-util' );
+			wp_enqueue_style( 'dashicons' );
 
 			// Check for debug mode from global settings
 			$settings      = get_option( 'stackboost_settings', [] );
@@ -904,6 +909,29 @@ class WordPress {
 					<h2><?php echo esc_html__( 'Contact Information', 'stackboost-for-supportcandy' ); ?></h2>
 
 					<?php
+					$show_other_tickets = (
+						class_exists( '\WPSC_Individual_Ticket' ) &&
+						'agent' === \WPSC_Individual_Ticket::$view_profile &&
+						method_exists( '\WPSC_Individual_Ticket', 'has_ticket_cap' ) &&
+						\WPSC_Individual_Ticket::has_ticket_cap( 'view' )
+					);
+
+					if ( $show_other_tickets ) {
+						$other_tickets_nonce = wp_create_nonce( 'wpsc_get_rb_other_tickets' );
+						$other_tickets_label = __( 'All other tickets from this user', 'stackboost-for-supportcandy' );
+						?>
+						<span
+							class="stackboost-widget-other-tickets dashicons dashicons-tickets"
+							role="button"
+							tabindex="0"
+							title="<?php echo esc_attr( $other_tickets_label ); ?>"
+							aria-label="<?php echo esc_attr( $other_tickets_label ); ?>"
+							onclick="if (typeof wpsc_get_rb_other_tickets === 'function') { wpsc_get_rb_other_tickets(this, <?php echo absint( $ticket->id ); ?>, '<?php echo esc_js( $other_tickets_nonce ); ?>'); }"
+							onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"
+						></span>
+						<?php
+					}
+
 					if ( $staff_member && $this->can_user_edit() ) {
 						$edit_link = get_edit_post_link( $staff_member->id );
 
@@ -936,6 +964,24 @@ class WordPress {
 				</div>
 			</div>
 			<style>
+				/* Contact Widget Header Action Icon */
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					font-size: 16px;
+					width: 16px;
+					height: 16px;
+					line-height: 1;
+					color: inherit;
+					cursor: pointer;
+					margin-left: 5px;
+					transition: opacity 0.15s ease;
+				}
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets:hover,
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets:focus {
+					opacity: 0.75;
+				}
 				/* Simple Lightbox Styles for Admin Widget */
 				#stackboost-widget-modal {
 					display: none;
