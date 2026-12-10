@@ -389,12 +389,27 @@ class MetaBoxes {
 		update_post_meta( $post_id, '_active', $active_status );
 
 		$current_user = wp_get_current_user();
-		if ( $current_user && $current_user->display_name ) {
-			update_post_meta( $post_id, '_last_updated_by', sanitize_text_field( $current_user->display_name ) );
-		} else {
-			update_post_meta( $post_id, '_last_updated_by', __( 'System', 'stackboost-for-supportcandy' ) );
-		}
+		$actor        = ( $current_user && $current_user->display_name )
+			? sanitize_text_field( $current_user->display_name )
+			: __( 'System', 'stackboost-for-supportcandy' );
+
+		update_post_meta( $post_id, '_last_updated_by', $actor );
 		update_post_meta( $post_id, '_last_updated_on', date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) );
+
+		$directory_service = \StackBoost\ForSupportCandy\Services\DirectoryService::get_instance();
+		$employee          = $directory_service->retrieve_employee_data( (int) $post_id );
+		if ( $employee ) {
+			$hook_name = $is_new_post ? 'stackboost_directory_staff_created' : 'stackboost_directory_staff_updated';
+			/**
+			 * Fires after a staff directory entry is created or updated via WP Admin.
+			 *
+			 * @param int       $post_id  The staff post ID.
+			 * @param \stdClass $employee The structured employee data object.
+			 * @param array     $data     Empty array for admin meta box saves.
+			 * @param string    $actor    The actor display name.
+			 */
+			do_action( $hook_name, (int) $post_id, $employee, array(), $actor );
+		}
 	}
 
 	/**
@@ -440,5 +455,24 @@ class MetaBoxes {
 		$is_complete             = ! empty( $address_line1 ) && ! empty( $city ) && ! empty( $state ) && ! empty( $zip );
 		$needs_completion_status = $is_complete ? 'no' : 'yes';
 		update_post_meta( $post_id, '_needs_completion', $needs_completion_status );
+
+		$directory_service = \StackBoost\ForSupportCandy\Services\DirectoryService::get_instance();
+		$location          = $directory_service->get_location( (int) $post_id );
+		if ( $location ) {
+			$current_user = wp_get_current_user();
+			$actor        = ( $current_user && $current_user->display_name )
+				? sanitize_text_field( $current_user->display_name )
+				: __( 'System', 'stackboost-for-supportcandy' );
+
+			/**
+			 * Fires after a directory location is updated via WP Admin.
+			 *
+			 * @param int       $post_id  The location post ID.
+			 * @param \stdClass $location The structured location object.
+			 * @param array     $data     Empty array for admin meta box saves.
+			 * @param string    $actor    The actor display name.
+			 */
+			do_action( 'stackboost_directory_location_updated', (int) $post_id, $location, array(), $actor );
+		}
 	}
 }

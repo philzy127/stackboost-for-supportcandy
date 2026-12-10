@@ -85,6 +85,17 @@ StackBoost extends SupportCandy with modular features. Each feature is encapsula
 3.  **Build:** Run the build script (if applicable) to generate the `.zip` package.
 
 ### 3. Directory Module
-*   **Location:** `src/Modules/Directory/`
-*   **Purpose:** Provides a staff directory with optional frontend sync to Google Contacts.
-*   **Key Hooks/APIs:** `wp_ajax_stackboost_directory_auto_sync_google` uses OAuth 2.0 generated frontend tokens to interface natively with the Google Contacts People API, enabling robust bulk sync mapping without persisting Google credentials in the WordPress database.
+*   **Location:** `src/Modules/Directory/` & `src/Services/DirectoryService.php`
+*   **Purpose:** Provides a staff directory with optional frontend sync to Google Contacts and a full internal PHP CRUD service for integrations such as the StackBoost Power Automate Plugin.
+*   **Key Hooks/APIs:**
+    *   `wp_ajax_stackboost_directory_auto_sync_google` uses OAuth 2.0 generated frontend tokens to interface natively with the Google Contacts People API, enabling robust bulk sync mapping without persisting Google credentials in the WordPress database.
+    *   **Internal Service (`\StackBoost\ForSupportCandy\Services\DirectoryService::get_instance()`):**
+        *   **Staff:** `list_staff()`, `get_staff()`, `get_staff_by_email()`, `find_employee_profile()`, `find_staff_by_unique_id()`, `create_staff()`, `update_staff()`, `upsert_staff_by_email()`, `deactivate_staff()`, `delete_staff()`
+        *   **Locations:** `list_locations()`, `get_location()`, `find_location_by_name()`, `create_location()`, `update_location()`, `delete_location()`
+        *   **Departments:** `list_departments()`, `get_department()`, `find_department_by_name()`, `create_department()`, `get_or_create_department()`, `update_department()`, `delete_department()`
+    *   **Lifecycle Actions (`do_action`):**
+        *   `stackboost_directory_staff_created` `( int $post_id, \stdClass $employee, array $data, string $actor )`
+        *   `stackboost_directory_staff_updated` `( int $post_id, \stdClass $employee, array $data, string $actor )`
+        *   `stackboost_directory_staff_deleted` `( int $post_id, \stdClass $previous, bool $force_delete, string $actor )`
+        *   `stackboost_directory_location_created` / `stackboost_directory_location_updated` / `stackboost_directory_location_deleted`
+        *   `stackboost_directory_department_created` / `stackboost_directory_department_updated` / `stackboost_directory_department_deleted`
