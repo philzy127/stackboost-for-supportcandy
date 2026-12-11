@@ -169,6 +169,14 @@ class MetaBoxes {
 						'order'          => 'ASC',
 						'post_status'    => 'publish',
 						'exclude'        => array( $post->ID ),
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Required to filter supervisor dropdown to active staff only.
+						'meta_query'     => array(
+							array(
+								'key'     => '_active',
+								'value'   => 'Yes',
+								'compare' => '=',
+							),
+						),
 					)
 				);
 				$matched_in_directory = false;
