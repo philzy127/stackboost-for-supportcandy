@@ -476,9 +476,23 @@ class WordPress {
 					case 'staff':
 						$staff_list_table = new StaffListTable( $this->core->cpts->post_type );
 						$staff_list_table->prepare_items();
+						$current_post_status = Request::get_request( 'post_status', '', 'key' );
+						$current_orderby     = Request::get_request( 'orderby', '', 'text' );
+						$current_order       = Request::get_request( 'order', '', 'key' );
 						?>
 						<div class="stackboost-card stackboost-card-connected">
-							<form method="post">
+							<form method="get">
+								<input type="hidden" name="page" value="stackboost-directory" />
+								<input type="hidden" name="tab" value="staff" />
+								<?php if ( ! empty( $current_post_status ) ) : ?>
+									<input type="hidden" name="post_status" value="<?php echo esc_attr( $current_post_status ); ?>" />
+								<?php endif; ?>
+								<?php if ( ! empty( $current_orderby ) ) : ?>
+									<input type="hidden" name="orderby" value="<?php echo esc_attr( $current_orderby ); ?>" />
+								<?php endif; ?>
+								<?php if ( ! empty( $current_order ) ) : ?>
+									<input type="hidden" name="order" value="<?php echo esc_attr( $current_order ); ?>" />
+								<?php endif; ?>
 								<?php
 								$staff_list_table->views();
 								$staff_list_table->search_box( 'search', 'search_id' );

@@ -193,6 +193,7 @@ class MetaBoxes {
 				echo '<p class="description">' . esc_html__( 'Auto-filled when a directory member is selected above; editable for custom or external supervisors.', 'stackboost-for-supportcandy' ) . '</p>';
 			} elseif ( 'active' === $key ) {
 				$checked = ( 'Yes' === $value || '1' === $value ) ? 'checked' : '';
+				echo '<input type="hidden" name="sb_staff_dir_active_field_present" value="1" />';
 				echo '<input type="checkbox" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="Yes" ' . esc_attr( $checked ) . ' />';
 				echo '<p class="description">' . esc_html__( 'Check if this entry is active; uncheck if deprecated.', 'stackboost-for-supportcandy' ) . '</p>';
 			} elseif ( 'private' === $key ) {
@@ -333,7 +334,15 @@ class MetaBoxes {
 			return;
 		}
 
-		if ( $this->post_type === get_post_type( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+
+		if ( $this->post_type !== get_post_type( $post_id ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 
@@ -408,7 +417,13 @@ class MetaBoxes {
 
 		$active_status = 'No';
 
-		if ( $is_new_post ) {
+		if ( Request::has_post( 'sb_staff_dir_active_field_present' ) ) {
+			// The Active checkbox was rendered on the edit screen; strictly honor its checked/unchecked state.
+			if ( Request::has_post( 'active' ) && 'Yes' === Request::get_post( 'active' ) ) {
+				$active_status = 'Yes';
+			}
+		} elseif ( $is_new_post ) {
+			// New staff entry created from the Add New screen where the Active checkbox is hidden.
 			$active_status = 'Yes';
 		} elseif ( Request::has_post( 'active' ) && 'Yes' === Request::get_post( 'active' ) ) {
 			$active_status = 'Yes';
@@ -484,7 +499,15 @@ class MetaBoxes {
 			return;
 		}
 
-		if ( $this->location_post_type === get_post_type( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+
+		if ( $this->location_post_type !== get_post_type( $post_id ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 

@@ -352,34 +352,54 @@ class StaffListTable extends \WP_List_Table {
 			$args['s'] = $s;
 		}
 
-		if ( ! empty( $orderby ) & ! empty( $order ) ) {
-			if ( 'sb_department_program' === $orderby ) {
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Inherently necessary for sorting by custom meta.
-				$args['meta_key'] = '_department_program';
-				$args['orderby']  = 'meta_value';
-			} elseif ( 'stackboost_job_title' === $orderby ) {
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Inherently necessary for sorting by custom meta.
-				$args['meta_key'] = '_stackboost_staff_job_title';
-				$args['orderby']  = 'meta_value';
-			} elseif ( 'stackboost_supervisor' === $orderby ) {
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Inherently necessary for sorting by custom meta.
-				$args['meta_key'] = '_supervisor_name';
-				$args['orderby']  = 'meta_value';
-			} else {
-				$args['orderby'] = $orderby;
-			}
-			$args['order'] = $order;
-		}
+		$meta_query = array();
 
 		$current_filter = Request::get_request( 'stackboost_active_filter', 'yes', 'text' );
 		if ( 'all' !== $current_filter ) {
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Inherently necessary for custom field filtering in this context.
-			$args['meta_query'] = array(
-				array(
-					'key'   => '_active',
-					'value' => 'yes' === $current_filter ? 'Yes' : 'No',
-				),
+			$meta_query['active_clause'] = array(
+				'key'   => '_active',
+				'value' => 'yes' === $current_filter ? 'Yes' : 'No',
 			);
+		}
+
+		if ( ! empty( $orderby ) && ! empty( $order ) ) {
+			$meta_sort_map = array(
+				'sb_department_program' => '_department_program',
+				'stackboost_job_title'  => '_stackboost_staff_job_title',
+				'stackboost_supervisor' => '_supervisor_name',
+			);
+
+			$order_dir = ( 'desc' === strtolower( $order ) ) ? 'DESC' : 'ASC';
+
+			if ( isset( $meta_sort_map[ $orderby ] ) ) {
+				$sort_meta_key             = $meta_sort_map[ $orderby ];
+				$meta_query['sort_clause'] = array(
+					'relation'        => 'OR',
+					'sort_exists'     => array(
+						'key'     => $sort_meta_key,
+						'compare' => 'EXISTS',
+					),
+					'sort_not_exists' => array(
+						'key'     => $sort_meta_key,
+						'compare' => 'NOT EXISTS',
+					),
+				);
+				$args['orderby'] = array(
+					'sort_exists' => $order_dir,
+					'title'       => 'ASC',
+				);
+			} else {
+				$args['orderby'] = $orderby;
+				$args['order']   = $order_dir;
+			}
+		}
+
+		if ( ! empty( $meta_query ) ) {
+			if ( count( $meta_query ) > 1 ) {
+				$meta_query['relation'] = 'AND';
+			}
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Inherently necessary for custom field filtering and sorting.
+			$args['meta_query'] = $meta_query;
 		}
 
 		$query       = new \WP_Query( $args );
