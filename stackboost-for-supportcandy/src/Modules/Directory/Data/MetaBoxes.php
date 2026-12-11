@@ -100,6 +100,8 @@ class MetaBoxes {
 			'department_program'  => 'Department / Program',
 			'stackboost_staff_job_title' => 'Title',
 			'email_address'       => 'Email Address',
+			'supervisor_name'     => 'Supervisor Name',
+			'supervisor_email'    => 'Supervisor Email',
 			'active'              => 'Active',
 			'private'             => 'Private',
 			'active_as_of_date'   => 'Active as of:',
@@ -158,6 +160,37 @@ class MetaBoxes {
 				}
 				echo '</select>';
 				echo '<p class="description">' . esc_html__( 'Select the department or program for this staff member.', 'stackboost-for-supportcandy' ) . '</p>';
+			} elseif ( 'supervisor_name' === $key ) {
+				$staff_entries = get_posts(
+					array(
+						'post_type'      => $this->post_type,
+						'posts_per_page' => -1,
+						'orderby'        => 'title',
+						'order'          => 'ASC',
+						'post_status'    => 'publish',
+						'exclude'        => array( $post->ID ),
+					)
+				);
+				$matched_in_directory = false;
+				echo '<select name="' . esc_attr( $key ) . '" id="' . esc_attr( $key ) . '" class="regular-text stackboost-supervisor-select">';
+				echo '<option value=""></option>';
+				foreach ( $staff_entries as $staff_entry ) {
+					$entry_name  = $staff_entry->post_title;
+					$entry_email = get_post_meta( $staff_entry->ID, '_email_address', true );
+					$is_selected = ( '' !== $value && $value === $entry_name );
+					if ( $is_selected ) {
+						$matched_in_directory = true;
+					}
+					echo '<option value="' . esc_attr( $entry_name ) . '" data-email="' . esc_attr( $entry_email ) . '" ' . selected( $is_selected, true, false ) . '>' . esc_html( $entry_name ) . '</option>';
+				}
+				if ( '' !== $value && ! $matched_in_directory ) {
+					echo '<option value="' . esc_attr( $value ) . '" selected="selected">' . esc_html( $value ) . '</option>';
+				}
+				echo '</select>';
+				echo '<p class="description">' . esc_html__( 'Search and select a staff member from the directory, or type a custom supervisor name.', 'stackboost-for-supportcandy' ) . '</p>';
+			} elseif ( 'supervisor_email' === $key ) {
+				echo '<input type="email" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '" class="regular-text" />';
+				echo '<p class="description">' . esc_html__( 'Auto-filled when a directory member is selected above; editable for custom or external supervisors.', 'stackboost-for-supportcandy' ) . '</p>';
 			} elseif ( 'active' === $key ) {
 				$checked = ( 'Yes' === $value || '1' === $value ) ? 'checked' : '';
 				echo '<input type="checkbox" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="Yes" ' . esc_attr( $checked ) . ' />';
@@ -186,9 +219,25 @@ class MetaBoxes {
 
 		echo '<script type="text/javascript">';
 		echo 'jQuery(document).ready(function($) {';
-		echo '$(".stackboost-datepicker").datepicker({';
-		echo 'dateFormat: "yy-mm-dd"';
+		echo '$(".stackboost-datepicker").datepicker({ dateFormat: "yy-mm-dd" });';
+		echo 'var $supervisorSelect = $("#supervisor_name");';
+		echo 'var $supervisorEmail = $("#supervisor_email");';
+		echo 'var select2Func = $.fn.selectWoo || $.fn.select2;';
+		echo 'if ($supervisorSelect.length && select2Func) {';
+		echo 'select2Func.call($supervisorSelect, {';
+		echo 'tags: true,';
+		echo 'allowClear: true,';
+		echo 'width: "25em",';
+		echo 'placeholder: "' . esc_js( __( 'Select or type a supervisor name...', 'stackboost-for-supportcandy' ) ) . '"';
 		echo '});';
+		echo '$supervisorSelect.on("select2:select change", function() {';
+		echo 'var $selectedOption = $(this).find("option:selected");';
+		echo 'var directoryEmail = $selectedOption.attr("data-email");';
+		echo 'if (typeof directoryEmail !== "undefined" && directoryEmail !== "") {';
+		echo '$supervisorEmail.val(directoryEmail);';
+		echo '}';
+		echo '});';
+		echo '}';
 		echo '});';
 		echo '</script>';
 	}
@@ -314,6 +363,8 @@ class MetaBoxes {
 			'department_program',
 			'stackboost_staff_job_title',
 			'email_address',
+			'supervisor_name',
+			'supervisor_email',
 			'active_as_of_date',
 			'planned_exit_date',
 		);
@@ -336,6 +387,8 @@ class MetaBoxes {
 						// International or non-standard: Store raw input (sanitized) to preserve formatting.
 						$value = sanitize_text_field( $value );
 					}
+				} elseif ( 'email_address' === $field || 'supervisor_email' === $field ) {
+					$value = sanitize_email( $value );
 				} else {
 					$value = sanitize_text_field( $value );
 				}

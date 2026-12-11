@@ -67,6 +67,7 @@ class StaffListTable extends \WP_List_Table {
 			'stackboost_email_address' => __( 'Email', 'stackboost-for-supportcandy' ),
 			'sb_department_program'    => __( 'Department / Program', 'stackboost-for-supportcandy' ),
 			'stackboost_job_title'     => __( 'Job Title', 'stackboost-for-supportcandy' ),
+			'stackboost_supervisor'    => __( 'Supervisor', 'stackboost-for-supportcandy' ),
 		);
 
 		if ( 'all' === $current_filter ) {
@@ -86,6 +87,7 @@ class StaffListTable extends \WP_List_Table {
 			'title'                 => array( 'title', false ),
 			'sb_department_program' => array( 'sb_department_program', false ),
 			'stackboost_job_title'  => array( 'stackboost_job_title', false ),
+			'stackboost_supervisor' => array( 'stackboost_supervisor', false ),
 		);
 	}
 
@@ -134,6 +136,17 @@ class StaffListTable extends \WP_List_Table {
 				return esc_html( get_post_meta( $item->ID, '_department_program', true ) );
 			case 'stackboost_job_title':
 				return esc_html( get_post_meta( $item->ID, '_stackboost_staff_job_title', true ) );
+			case 'stackboost_supervisor':
+				$supervisor_name  = get_post_meta( $item->ID, '_supervisor_name', true );
+				$supervisor_email = get_post_meta( $item->ID, '_supervisor_email', true );
+				$parts            = array();
+				if ( ! empty( $supervisor_name ) ) {
+					$parts[] = esc_html( $supervisor_name );
+				}
+				if ( ! empty( $supervisor_email ) ) {
+					$parts[] = '<a href="mailto:' . esc_attr( $supervisor_email ) . '">' . esc_html( $supervisor_email ) . '</a>';
+				}
+				return ! empty( $parts ) ? implode( '<br>', $parts ) : '&mdash;';
 			case 'stackboost_active_status':
 				$active_status = get_post_meta( $item->ID, '_active', true );
 				if ( 'Yes' === $active_status ) {
@@ -347,6 +360,10 @@ class StaffListTable extends \WP_List_Table {
 			} elseif ( 'stackboost_job_title' === $orderby ) {
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Inherently necessary for sorting by custom meta.
 				$args['meta_key'] = '_stackboost_staff_job_title';
+				$args['orderby']  = 'meta_value';
+			} elseif ( 'stackboost_supervisor' === $orderby ) {
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Inherently necessary for sorting by custom meta.
+				$args['meta_key'] = '_supervisor_name';
 				$args['orderby']  = 'meta_value';
 			} else {
 				$args['orderby'] = $orderby;

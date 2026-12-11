@@ -82,6 +82,8 @@ class TicketWidgetSettings {
 			'chp_staff_job_title' => __( 'Title', 'stackboost-for-supportcandy' ),
 			'phone'               => __( 'Phone', 'stackboost-for-supportcandy' ),
 			'email_address'       => __( 'Email Address', 'stackboost-for-supportcandy' ),
+			'supervisor_name'     => __( 'Supervisor Name', 'stackboost-for-supportcandy' ),
+			'supervisor_email'    => __( 'Supervisor Email', 'stackboost-for-supportcandy' ),
 			'location'            => __( 'Location', 'stackboost-for-supportcandy' ),
 			'room_number'         => __( 'Room #', 'stackboost-for-supportcandy' ),
 			'department_program'  => __( 'Department / Program', 'stackboost-for-supportcandy' ),

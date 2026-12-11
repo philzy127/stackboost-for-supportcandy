@@ -107,6 +107,20 @@ get_header(); ?>
                                 </tr>
                                 <?php endif; ?>
 
+                                <?php if ( ! empty( $stackboost_employee->supervisor_name ) ) : ?>
+                                <tr>
+                                    <th><?php esc_html_e( 'Supervisor:', 'stackboost-for-supportcandy' ); ?></th>
+                                    <td><?php echo esc_html( $stackboost_employee->supervisor_name ); ?></td>
+                                </tr>
+                                <?php endif; ?>
+
+                                <?php if ( ! empty( $stackboost_employee->supervisor_email ) ) : ?>
+                                <tr>
+                                    <th><?php esc_html_e( 'Supervisor Email:', 'stackboost-for-supportcandy' ); ?></th>
+                                    <td><a href="mailto:<?php echo esc_attr( $stackboost_employee->supervisor_email ); ?>"><?php echo esc_html( $stackboost_employee->supervisor_email ); ?></a></td>
+                                </tr>
+                                <?php endif; ?>
+
                                 <?php if ( ! empty( $stackboost_employee->location_name ) ) : ?>
                                 <tr>
                                     <th><?php esc_html_e( 'Location:', 'stackboost-for-supportcandy' ); ?></th>

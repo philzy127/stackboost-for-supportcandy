@@ -255,6 +255,8 @@ class CustomPostTypes {
 			'_department_program',
 			'_stackboost_staff_job_title',
 			'_email_address',
+			'_supervisor_name',
+			'_supervisor_email',
 			'_active',
 			'_active_as_of_date',
 			'_planned_exit_date',

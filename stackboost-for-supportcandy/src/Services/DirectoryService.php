@@ -177,6 +177,8 @@ class DirectoryService {
 		$employee_data->office_phone        = get_post_meta( $profile_id, '_office_phone', true );
 		$employee_data->extension           = get_post_meta( $profile_id, '_extension', true );
 		$employee_data->mobile_phone        = get_post_meta( $profile_id, '_mobile_phone', true );
+		$employee_data->supervisor_name     = get_post_meta( $profile_id, '_supervisor_name', true );
+		$employee_data->supervisor_email    = get_post_meta( $profile_id, '_supervisor_email', true );
 		$employee_data->location_id         = get_post_meta( $profile_id, '_location_id', true );
 		$employee_data->location_name       = ! empty( $employee_data->location_id ) ? get_the_title( $employee_data->location_id ) : '';
 		$employee_data->room_number         = get_post_meta( $profile_id, '_room_number', true );
@@ -562,6 +564,11 @@ class DirectoryService {
 			return $email;
 		}
 
+		$supervisor_email = $this->extract_supervisor_email_from_data( $data );
+		if ( is_wp_error( $supervisor_email ) ) {
+			return $supervisor_email;
+		}
+
 		$post_status = ! empty( $data['post_status'] ) ? sanitize_key( (string) $data['post_status'] ) : 'publish';
 
 		$post_id = wp_insert_post(
@@ -637,6 +644,11 @@ class DirectoryService {
 		$email = $this->extract_email_from_data( $data );
 		if ( is_wp_error( $email ) ) {
 			return $email;
+		}
+
+		$supervisor_email = $this->extract_supervisor_email_from_data( $data );
+		if ( is_wp_error( $supervisor_email ) ) {
+			return $supervisor_email;
 		}
 
 		$post_update = array( 'ID' => $profile_id );
@@ -1326,6 +1338,27 @@ class DirectoryService {
 			update_post_meta( $post_id, '_email_address', sanitize_email( (string) $raw_email ) );
 		}
 
+		// Supervisor Name & Email.
+		if ( array_key_exists( 'supervisor_name', $data ) ) {
+			$supervisor_name = sanitize_text_field( (string) $data['supervisor_name'] );
+			update_post_meta( $post_id, '_supervisor_name', $supervisor_name );
+
+			// Auto-populate supervisor email from directory if matched and supervisor_email was not explicitly passed.
+			if ( '' !== $supervisor_name && ! array_key_exists( 'supervisor_email', $data ) ) {
+				$supervisor_post_id = $this->find_post_id_by_exact_title( $this->staff_post_type, $supervisor_name );
+				if ( $supervisor_post_id && $supervisor_post_id !== $post_id ) {
+					$matched_email = get_post_meta( $supervisor_post_id, '_email_address', true );
+					if ( ! empty( $matched_email ) ) {
+						update_post_meta( $post_id, '_supervisor_email', sanitize_email( (string) $matched_email ) );
+					}
+				}
+			}
+		}
+
+		if ( array_key_exists( 'supervisor_email', $data ) ) {
+			update_post_meta( $post_id, '_supervisor_email', sanitize_email( (string) $data['supervisor_email'] ) );
+		}
+
 		// Linked WordPress user ID.
 		if ( array_key_exists( 'user_id', $data ) ) {
 			$user_id = absint( $data['user_id'] );
@@ -1483,6 +1516,33 @@ class DirectoryService {
 			return new \WP_Error(
 				'stackboost_directory_invalid_email',
 				__( 'Invalid email address format.', 'stackboost-for-supportcandy' )
+			);
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Extract and validate optional supervisor_email from a staff input array.
+	 *
+	 * @param array $data Input data array.
+	 * @return string|\WP_Error Sanitized email string (possibly empty) or WP_Error if malformed.
+	 */
+	private function extract_supervisor_email_from_data( array $data ) {
+		if ( ! array_key_exists( 'supervisor_email', $data ) ) {
+			return '';
+		}
+
+		$raw = trim( (string) $data['supervisor_email'] );
+		if ( '' === $raw ) {
+			return '';
+		}
+
+		$sanitized = sanitize_email( $raw );
+		if ( ! is_email( $sanitized ) ) {
+			return new \WP_Error(
+				'stackboost_directory_invalid_supervisor_email',
+				__( 'Invalid supervisor email address format.', 'stackboost-for-supportcandy' )
 			);
 		}
 

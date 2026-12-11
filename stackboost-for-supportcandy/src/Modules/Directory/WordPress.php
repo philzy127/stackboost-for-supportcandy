@@ -166,6 +166,21 @@ class WordPress {
 
 		// Enqueue scripts for the staff CPT add/edit screens.
 		if ( 'post' === $screen->base && isset( $this->core->cpts->post_type ) && $this->core->cpts->post_type === $screen->post_type ) {
+			// Enqueue bundled SelectWoo for searchable Supervisor Name selector (with custom entry support).
+			wp_enqueue_style(
+				'stackboost-select2-css',
+				\STACKBOOST_PLUGIN_URL . 'assets/libraries/selectwoo/css/selectWoo.min.css',
+				[],
+				\STACKBOOST_VERSION
+			);
+			wp_enqueue_script(
+				'stackboost-select2-js',
+				\STACKBOOST_PLUGIN_URL . 'assets/libraries/selectwoo/js/selectWoo.full.min.js',
+				[ 'jquery' ],
+				\STACKBOOST_VERSION,
+				true
+			);
+
 			// Enqueue phone formatting script.
 			wp_enqueue_script(
 				'stackboost-admin-phone-format',
@@ -836,6 +851,19 @@ class WordPress {
 							break;
 						case 'email_address':
 							$value = $staff_member->email;
+							break;
+						case 'supervisor_name':
+							$value = $staff_member->supervisor_name;
+							break;
+						case 'supervisor_email':
+							if ( ! empty( $staff_member->supervisor_email ) ) {
+								$value   = sprintf(
+									'<a href="mailto:%s">%s</a>',
+									esc_attr( $staff_member->supervisor_email ),
+									esc_html( $staff_member->supervisor_email )
+								);
+								$is_html = true;
+							}
 							break;
 						case 'location':
 							$value = $staff_member->location_name;
