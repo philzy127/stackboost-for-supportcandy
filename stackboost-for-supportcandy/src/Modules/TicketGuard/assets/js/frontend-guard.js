@@ -82,7 +82,7 @@
         // Explicit Reset Button Click Handler - NEVER block or disable reset buttons
         $(document).on('click', resetBtnSelector, function() {
             window._tgModalDismissedRules = {};
-            window._tgModalShownRuleId = null;
+            window._tgModalShownRules = {};
             window._tgCircuitBreakerActive = false;
             window._tgEvalHistory = [];
             $('.stackboost-tg-banner, #sb-tg-submit-disabled-banner').remove();
@@ -93,7 +93,7 @@
                 'cursor': 'pointer',
                 'pointer-events': 'auto',
                 'filter': 'none'
-            }).data('tg-modal-blocked', false).removeData('tg-modal-rule').removeData('tg-modal-bypassed');
+            });
 
             setTimeout(function() {
                 evaluateGuardRules(rules);
@@ -169,18 +169,6 @@
                 showSubmitDisabledModal(disabledMsg);
                 return false;
             }
-
-            var isBlocked = $btn.data('tg-modal-blocked');
-            var isBypassed = $btn.data('tg-modal-bypassed');
-            var blockedRule = $btn.data('tg-modal-rule');
-
-            if (isBlocked && !isBypassed && blockedRule) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-                showGuidanceModal($btn, blockedRule, true); // Intercepted via user submit click
-                return false;
-            }
         }, true);
     });
 
@@ -205,21 +193,29 @@
         if (editor._tgBound) return;
         editor._tgBound = true;
 
-        var triggerEval = function() {
+        var triggerEval = function(resetState) {
             try {
                 editor.save(); // Syncs TinyMCE HTML back to underlying textarea
             } catch (err) {}
 
-            window._tgModalDismissedRules = {}; // Reset dismissal tracking on user edit re-incident
-            window._tgCircuitBreakerActive = false; // Reset circuit breaker on genuine user typing
-            window._tgEvalHistory = [];
+            if (resetState) {
+                window._tgModalDismissedRules = {}; // Reset dismissal tracking on user edit re-incident
+                window._tgCircuitBreakerActive = false; // Reset circuit breaker on genuine user typing
+                window._tgEvalHistory = [];
+            }
+
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(function() {
                 evaluateGuardRules(rules);
             }, 100);
         };
 
-        editor.on('keyup input Change ExecCommand SetContent NodeChange', triggerEval);
+        editor.on('keyup input Change ExecCommand', function() {
+            triggerEval(true);
+        });
+        editor.on('SetContent NodeChange', function() {
+            triggerEval(false);
+        });
     }
 
     function triggerElementEventChain($el, callback) {
@@ -382,7 +378,9 @@
 
         if (window._tgEvalHistory.length > 3) {
             window._tgCircuitBreakerActive = true;
-            console.warn('[TicketGuard] Circuit breaker tripped (more than 3 evaluations in 1 second). Pausing auto-evaluation until next user keystroke.');
+            if (typeof window.stackboostLog === 'function') {
+                window.stackboostLog('[TicketGuard] Circuit breaker tripped (more than 3 evaluations in 1 second). Pausing auto-evaluation until next user keystroke.', null, 'warn');
+            }
             return;
         }
 
@@ -391,13 +389,12 @@
         try {
             var shouldDisableSubmitNew = false;
             var disableSubmitMsgNew = null;
-            var modalBlockedRuleNew = null;
 
             var shouldDisableSubmitAgent = false;
             var disableSubmitMsgAgent = null;
-            var modalBlockedRuleAgent = null;
 
-            var matchedRuleId = null;
+            if (!window._tgModalShownRules) window._tgModalShownRules = {};
+            var activeModalRuleIds = {};
 
             // Remove existing inline banners
             $('.stackboost-tg-banner').remove();
@@ -500,7 +497,6 @@
 
                     var isRuleDismissed = !!(window._tgModalDismissedRules && window._tgModalDismissedRules[rule.id]);
 
-                    matchedRuleId = rule.id;
                     var actions = rule.actions || {};
 
                     if (ruleContext === 'agent_edit') {
@@ -514,13 +510,13 @@
                         }
 
                         if (actions.show_modal && !isRuleDismissed) {
-                            modalBlockedRuleAgent = rule;
+                            activeModalRuleIds[rule.id] = true;
 
-                            if (window._tgModalShownRuleId !== rule.id) {
-                                window._tgModalShownRuleId = rule.id;
+                            if (!window._tgModalShownRules[rule.id]) {
+                                window._tgModalShownRules[rule.id] = true;
                                 var $ruleBtns = getSubmitButtonsForRule('agent_edit');
                                 var $targetBtn = $ruleBtns.first();
-                            recordAnalyticsEvent(rule, 'modal_shown');
+                                recordAnalyticsEvent(rule, 'modal_shown');
                                 showGuidanceModal($targetBtn, rule, false); // Triggered automatically while typing
                             }
                         }
@@ -535,13 +531,13 @@
                         }
 
                         if (actions.show_modal && !isRuleDismissed) {
-                            modalBlockedRuleNew = rule;
+                            activeModalRuleIds[rule.id] = true;
 
-                            if (window._tgModalShownRuleId !== rule.id) {
-                                window._tgModalShownRuleId = rule.id;
+                            if (!window._tgModalShownRules[rule.id]) {
+                                window._tgModalShownRules[rule.id] = true;
                                 var $ruleBtns = getSubmitButtonsForRule('new_ticket');
                                 var $targetBtn = $ruleBtns.first();
-                            recordAnalyticsEvent(rule, 'modal_shown');
+                                recordAnalyticsEvent(rule, 'modal_shown');
                                 showGuidanceModal($targetBtn, rule, false); // Triggered automatically while typing
                             }
                         }
@@ -619,14 +615,16 @@
                 }
             });
 
-            if (!matchedRuleId) {
-                window._tgModalShownRuleId = null;
-            }
+            $.each(window._tgModalShownRules, function(shownRuleId) {
+                if (!activeModalRuleIds[shownRuleId]) {
+                    delete window._tgModalShownRules[shownRuleId];
+                }
+            });
 
             // Apply consolidated submit button state for both contexts
             $('#sb-tg-submit-disabled-banner').remove();
 
-            var applySubmitButtonState = function(targetContext, shouldDisable, disableMsg, modalRule) {
+            var applySubmitButtonState = function(targetContext, shouldDisable, disableMsg) {
                 var $btns = getSubmitButtonsForRule(targetContext);
                 if (shouldDisable && $btns.length) {
                     var bannerText = disableMsg || 'Submit button disabled: Please review your entry or category selection.';
@@ -641,7 +639,6 @@
 
                 $btns.each(function() {
                     var $btn = $(this);
-                    var btnEl = this;
 
                     if (shouldDisable) {
                         var msgText = disableMsg || 'Submit button disabled: Please review your entry or category selection.';
@@ -659,43 +656,11 @@
                             'pointer-events': 'auto'
                         });
                     }
-
-                    if (modalRule) {
-                        $btn.data('tg-modal-blocked', true).data('tg-modal-rule', modalRule);
-
-                        if (!btnEl._tgOriginalOnClick && btnEl.onclick) {
-                            btnEl._tgOriginalOnClick = btnEl.onclick;
-                        }
-
-                        btnEl.onclick = function(e) {
-                            if ($btn.data('tg-modal-bypassed')) {
-                                if (btnEl._tgOriginalOnClick) {
-                                    return btnEl._tgOriginalOnClick.call(btnEl, e);
-                                }
-                                return true;
-                            }
-
-                            if (e) {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-                            }
-
-                            showGuidanceModal($btn, modalRule, true); // Direct user click
-                            return false;
-                        };
-
-                    } else {
-                        $btn.data('tg-modal-blocked', false).removeData('tg-modal-rule');
-                        if (btnEl._tgOriginalOnClick) {
-                            btnEl.onclick = btnEl._tgOriginalOnClick;
-                        }
-                    }
                 });
             };
 
-            applySubmitButtonState('new_ticket', shouldDisableSubmitNew, disableSubmitMsgNew, modalBlockedRuleNew);
-            applySubmitButtonState('agent_edit', shouldDisableSubmitAgent, disableSubmitMsgAgent, modalBlockedRuleAgent);
+            applySubmitButtonState('new_ticket', shouldDisableSubmitNew, disableSubmitMsgNew);
+            applySubmitButtonState('agent_edit', shouldDisableSubmitAgent, disableSubmitMsgAgent);
         } finally {
             window._tgIsEvaluating = false;
         }
@@ -974,17 +939,6 @@
                 function onCancel() {
                     // Proceed Anyway
                     if (rule.id) window._tgModalDismissedRules[rule.id] = true;
-                    if ($btn && $btn.length) {
-                        $btn.data('tg-modal-bypassed', true);
-                        if (isUserSubmitClick) {
-                            var btnEl = $btn.get(0);
-                            if (btnEl && btnEl._tgOriginalOnClick) {
-                                btnEl._tgOriginalOnClick.call(btnEl);
-                            } else {
-                                $btn.trigger('click');
-                            }
-                        }
-                    }
                 },
                 changeCatText,
                 proceedText
@@ -1064,17 +1018,6 @@
         $overlay.find('.sb-tg-proceed-btn').on('click', function() {
             if (rule && rule.id) window._tgModalDismissedRules[rule.id] = true;
             $overlay.remove();
-            if ($btn && $btn.length) {
-                $btn.data('tg-modal-bypassed', true);
-                if (isUserSubmitClick) {
-                    var btnEl = $btn.get(0);
-                    if (btnEl && btnEl._tgOriginalOnClick) {
-                        btnEl._tgOriginalOnClick.call(btnEl);
-                    } else {
-                        $btn.trigger('click');
-                    }
-                }
-            }
         });
 
         $overlay.find('.sb-tg-swap-cat-btn').on('click', function() {
