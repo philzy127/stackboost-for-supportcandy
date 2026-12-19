@@ -33,9 +33,9 @@ The **Diagnostics** page (formerly "Tools") gives you control over the system's 
 
 Manage your staff, locations, and departments.
 
-*   **Staff:** Add and edit staff members. You can link them to WordPress users for advanced integration.
-*   **Import:** Use the "Management" tab to import staff from a JSON file.
-*   **Contact Widget:** Configure a widget to show staff contact details directly on the SupportCandy ticket view.
+*   **Staff:** Add and edit staff members, including searchable **Supervisor Name** (selecting active directory members or entering a custom name) and auto-filled, editable **Supervisor Email**. You can also link staff to WordPress users for advanced integration.
+*   **Import:** Use the "Management" tab to import staff from a JSON or CSV file. Missing unique IDs are automatically assigned on import.
+*   **Contact Widget:** Configure a widget to show staff contact details (including optional Supervisor Name and Supervisor Email) directly on the SupportCandy ticket view. The widget header bar also includes a quick **"All other tickets from this user"** icon button for agents.
 *   **Directory Block:** Display your staff directory on any page using the `StackBoost Directory` block.
     *   **Visible Fields:** Toggle fields like Name, Phone, Email, Department, and Title.
     *   **Email Display:** Optionally display the staff member's email address (with a convenient copy button) directly under their name.

@@ -90,7 +90,7 @@ StackBoost extends SupportCandy with modular features. Each feature is encapsula
 *   **Key Hooks/APIs:**
     *   `wp_ajax_stackboost_directory_auto_sync_google` uses OAuth 2.0 generated frontend tokens to interface natively with the Google Contacts People API, enabling robust bulk sync mapping without persisting Google credentials in the WordPress database.
     *   **Internal Service (`\StackBoost\ForSupportCandy\Services\DirectoryService::get_instance()`):**
-        *   **Staff:** `list_staff()`, `get_staff()`, `get_staff_by_email()`, `find_employee_profile()`, `find_staff_by_unique_id()`, `create_staff()`, `update_staff()`, `upsert_staff_by_email()`, `deactivate_staff()`, `delete_staff()`
+        *   **Staff:** `list_staff()`, `get_staff()`, `get_staff_by_email()`, `find_employee_profile()`, `find_staff_by_unique_id()`, `create_staff()`, `update_staff()`, `upsert_staff_by_email()`, `deactivate_staff()`, `delete_staff()` (supports `supervisor_name` and `supervisor_email` with automatic directory email lookup when omitted).
         *   **Locations:** `list_locations()`, `get_location()`, `find_location_by_name()`, `create_location()`, `update_location()`, `delete_location()`
         *   **Departments:** `list_departments()`, `get_department()`, `find_department_by_name()`, `create_department()`, `get_or_create_department()`, `update_department()`, `delete_department()`
     *   **Lifecycle Actions (`do_action`):**
