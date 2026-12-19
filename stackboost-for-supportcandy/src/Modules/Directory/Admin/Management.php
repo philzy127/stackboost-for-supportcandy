@@ -384,6 +384,21 @@ class Management {
 			$total_staff = count( $data['staff'] );
 			stackboost_log( sprintf( 'Importing %d staff entries...', $total_staff ), 'directory-import' );
 
+			// Determine next available _unique_id without colliding with any _unique_id already in the JSON file.
+			$max_json_unique_id = 0;
+			foreach ( $data['staff'] as $staff_item ) {
+				if ( ! empty( $staff_item['meta']['_unique_id'][0] ) && is_numeric( $staff_item['meta']['_unique_id'][0] ) ) {
+					$uid = (int) $staff_item['meta']['_unique_id'][0];
+					if ( $uid > $max_json_unique_id ) {
+						$max_json_unique_id = $uid;
+					}
+				}
+			}
+			$db_next_unique_id = class_exists( '\StackBoost\ForSupportCandy\Integration\SupportCandyRepository' )
+				? ( new \StackBoost\ForSupportCandy\Integration\SupportCandyRepository() )->get_next_directory_unique_id()
+				: 1;
+			$next_unique_id    = max( $db_next_unique_id, $max_json_unique_id + 1 );
+
 			foreach ( $data['staff'] as $index => $staff ) {
 				// Log progress every 50 items
 				if ( ( $index + 1 ) % 50 === 0 ) {
@@ -419,6 +434,12 @@ class Management {
 
 							add_post_meta( $post_id, $key, $value );
 						}
+					}
+
+					// Guarantee every imported staff entry has a _unique_id.
+					if ( empty( get_post_meta( $post_id, '_unique_id', true ) ) ) {
+						update_post_meta( $post_id, '_unique_id', $next_unique_id );
+						$next_unique_id++;
 					}
 
 					// Resolve Location
@@ -553,6 +574,9 @@ class Management {
 		$imported_count  = 0;
 		$skipped_count   = 0;
 		$skipped_details = array();
+		$next_unique_id  = class_exists( '\StackBoost\ForSupportCandy\Integration\SupportCandyRepository' )
+			? ( new \StackBoost\ForSupportCandy\Integration\SupportCandyRepository() )->get_next_directory_unique_id()
+			: 1;
 
 		while ( ( $row = fgetcsv( $handle ) ) !== false ) {
 			$name         = isset( $row[0] ) ? sanitize_text_field( $row[0] ) : '';
@@ -577,6 +601,7 @@ class Management {
 				'post_type'   => $cpts->post_type,
 				'post_status' => 'publish',
 				'meta_input'  => array(
+					'_unique_id'                  => $next_unique_id,
 					'_email_address'              => $email,
 					'_office_phone'               => $office_phone,
 					'_extension'                  => $extension,
@@ -598,6 +623,7 @@ class Management {
 					'data'   => $name,
 				);
 			} else {
+				$next_unique_id++;
 				$imported_count++;
 			}
 		}

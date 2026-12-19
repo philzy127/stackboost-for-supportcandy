@@ -1,6 +1,16 @@
 Change Log
 ==========
 
+1.6.8
+-----
+*   Added: Directory Contact Widget - Added an agent-only "All other tickets from this user" button (`dashicons-tickets`) to the widget header bar, triggering SupportCandy's native modal even when the built-in Raised By widget is disabled.
+*   Added: Directory Internal Service (`DirectoryService`) - Full internal PHP CRUD API for Staff, Locations, and Departments (`list_*`, `get_*`, `find_*`, `create_*`, `update_*`, `upsert_staff_by_email`, `deactivate_staff`, `get_or_create_department`, `delete_*`) designed for local integrations such as the StackBoost Power Automate Plugin.
+*   Added: Directory Lifecycle Hooks - Added `stackboost_directory_{staff,location,department}_{created,updated,deleted}` WordPress actions fired from both `DirectoryService` and WP Admin saves.
+*   Added: Directory Staff Entries - Added searchable **Supervisor Name** (filtered to active directory members while also allowing custom entry names and preserving previously assigned inactive supervisors) and auto-filled, editable **Supervisor Email** across the Staff edit screen, `DirectoryService`, Contact Widget settings/display, Single Staff page, Directory Modal, and Admin Staff List Table.
+*   Fixed: Directory Staff List Table - Switched the list table form to `GET` with preserved query parameters and updated meta-column sorting to `LEFT JOIN` (`EXISTS`/`NOT EXISTS`) so sorting preserves the active status filter (`All Entries`, `Active`, `Inactive`) and no longer hides rows with empty meta values.
+*   Fixed: Directory Staff Edit - Unchecking the **Active** checkbox now always saves `_active = 'No'` on edit screens (even for entries previously lacking `_unique_id`), and added revision/post-type guards to Staff and Location meta box save handlers.
+*   Fixed: Directory Imports - JSON and CSV staff imports now assign collision-free sequential `_unique_id` values to any imported staff entry lacking one.
+
 1.6.7
 -----
 *   Added: Ticket Guard Engine - Real-time keyword steering and intake optimization engine for ticket forms.

@@ -100,6 +100,8 @@ class MetaBoxes {
 			'department_program'  => 'Department / Program',
 			'stackboost_staff_job_title' => 'Title',
 			'email_address'       => 'Email Address',
+			'supervisor_name'     => 'Supervisor Name',
+			'supervisor_email'    => 'Supervisor Email',
 			'active'              => 'Active',
 			'private'             => 'Private',
 			'active_as_of_date'   => 'Active as of:',
@@ -158,8 +160,48 @@ class MetaBoxes {
 				}
 				echo '</select>';
 				echo '<p class="description">' . esc_html__( 'Select the department or program for this staff member.', 'stackboost-for-supportcandy' ) . '</p>';
+			} elseif ( 'supervisor_name' === $key ) {
+				$staff_entries = get_posts(
+					array(
+						'post_type'      => $this->post_type,
+						'posts_per_page' => -1,
+						'orderby'        => 'title',
+						'order'          => 'ASC',
+						'post_status'    => 'publish',
+						'exclude'        => array( $post->ID ),
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Required to filter supervisor dropdown to active staff only.
+						'meta_query'     => array(
+							array(
+								'key'     => '_active',
+								'value'   => 'Yes',
+								'compare' => '=',
+							),
+						),
+					)
+				);
+				$matched_in_directory = false;
+				echo '<select name="' . esc_attr( $key ) . '" id="' . esc_attr( $key ) . '" class="regular-text stackboost-supervisor-select">';
+				echo '<option value=""></option>';
+				foreach ( $staff_entries as $staff_entry ) {
+					$entry_name  = $staff_entry->post_title;
+					$entry_email = get_post_meta( $staff_entry->ID, '_email_address', true );
+					$is_selected = ( '' !== $value && $value === $entry_name );
+					if ( $is_selected ) {
+						$matched_in_directory = true;
+					}
+					echo '<option value="' . esc_attr( $entry_name ) . '" data-email="' . esc_attr( $entry_email ) . '" ' . selected( $is_selected, true, false ) . '>' . esc_html( $entry_name ) . '</option>';
+				}
+				if ( '' !== $value && ! $matched_in_directory ) {
+					echo '<option value="' . esc_attr( $value ) . '" selected="selected">' . esc_html( $value ) . '</option>';
+				}
+				echo '</select>';
+				echo '<p class="description">' . esc_html__( 'Search and select a staff member from the directory, or type a custom supervisor name.', 'stackboost-for-supportcandy' ) . '</p>';
+			} elseif ( 'supervisor_email' === $key ) {
+				echo '<input type="email" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '" class="regular-text" />';
+				echo '<p class="description">' . esc_html__( 'Auto-filled when a directory member is selected above; editable for custom or external supervisors.', 'stackboost-for-supportcandy' ) . '</p>';
 			} elseif ( 'active' === $key ) {
 				$checked = ( 'Yes' === $value || '1' === $value ) ? 'checked' : '';
+				echo '<input type="hidden" name="sb_staff_dir_active_field_present" value="1" />';
 				echo '<input type="checkbox" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="Yes" ' . esc_attr( $checked ) . ' />';
 				echo '<p class="description">' . esc_html__( 'Check if this entry is active; uncheck if deprecated.', 'stackboost-for-supportcandy' ) . '</p>';
 			} elseif ( 'private' === $key ) {
@@ -186,9 +228,25 @@ class MetaBoxes {
 
 		echo '<script type="text/javascript">';
 		echo 'jQuery(document).ready(function($) {';
-		echo '$(".stackboost-datepicker").datepicker({';
-		echo 'dateFormat: "yy-mm-dd"';
+		echo '$(".stackboost-datepicker").datepicker({ dateFormat: "yy-mm-dd" });';
+		echo 'var $supervisorSelect = $("#supervisor_name");';
+		echo 'var $supervisorEmail = $("#supervisor_email");';
+		echo 'var select2Func = $.fn.selectWoo || $.fn.select2;';
+		echo 'if ($supervisorSelect.length && select2Func) {';
+		echo 'select2Func.call($supervisorSelect, {';
+		echo 'tags: true,';
+		echo 'allowClear: true,';
+		echo 'width: "25em",';
+		echo 'placeholder: "' . esc_js( __( 'Select or type a supervisor name...', 'stackboost-for-supportcandy' ) ) . '"';
 		echo '});';
+		echo '$supervisorSelect.on("select2:select change", function() {';
+		echo 'var $selectedOption = $(this).find("option:selected");';
+		echo 'var directoryEmail = $selectedOption.attr("data-email");';
+		echo 'if (typeof directoryEmail !== "undefined" && directoryEmail !== "") {';
+		echo '$supervisorEmail.val(directoryEmail);';
+		echo '}';
+		echo '});';
+		echo '}';
 		echo '});';
 		echo '</script>';
 	}
@@ -284,7 +342,15 @@ class MetaBoxes {
 			return;
 		}
 
-		if ( $this->post_type === get_post_type( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+
+		if ( $this->post_type !== get_post_type( $post_id ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 
@@ -314,6 +380,8 @@ class MetaBoxes {
 			'department_program',
 			'stackboost_staff_job_title',
 			'email_address',
+			'supervisor_name',
+			'supervisor_email',
 			'active_as_of_date',
 			'planned_exit_date',
 		);
@@ -336,6 +404,8 @@ class MetaBoxes {
 						// International or non-standard: Store raw input (sanitized) to preserve formatting.
 						$value = sanitize_text_field( $value );
 					}
+				} elseif ( 'email_address' === $field || 'supervisor_email' === $field ) {
+					$value = sanitize_email( $value );
 				} else {
 					$value = sanitize_text_field( $value );
 				}
@@ -355,7 +425,13 @@ class MetaBoxes {
 
 		$active_status = 'No';
 
-		if ( $is_new_post ) {
+		if ( Request::has_post( 'sb_staff_dir_active_field_present' ) ) {
+			// The Active checkbox was rendered on the edit screen; strictly honor its checked/unchecked state.
+			if ( Request::has_post( 'active' ) && 'Yes' === Request::get_post( 'active' ) ) {
+				$active_status = 'Yes';
+			}
+		} elseif ( $is_new_post ) {
+			// New staff entry created from the Add New screen where the Active checkbox is hidden.
 			$active_status = 'Yes';
 		} elseif ( Request::has_post( 'active' ) && 'Yes' === Request::get_post( 'active' ) ) {
 			$active_status = 'Yes';
@@ -389,12 +465,27 @@ class MetaBoxes {
 		update_post_meta( $post_id, '_active', $active_status );
 
 		$current_user = wp_get_current_user();
-		if ( $current_user && $current_user->display_name ) {
-			update_post_meta( $post_id, '_last_updated_by', sanitize_text_field( $current_user->display_name ) );
-		} else {
-			update_post_meta( $post_id, '_last_updated_by', __( 'System', 'stackboost-for-supportcandy' ) );
-		}
+		$actor        = ( $current_user && $current_user->display_name )
+			? sanitize_text_field( $current_user->display_name )
+			: __( 'System', 'stackboost-for-supportcandy' );
+
+		update_post_meta( $post_id, '_last_updated_by', $actor );
 		update_post_meta( $post_id, '_last_updated_on', date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) );
+
+		$directory_service = \StackBoost\ForSupportCandy\Services\DirectoryService::get_instance();
+		$employee          = $directory_service->retrieve_employee_data( (int) $post_id );
+		if ( $employee ) {
+			$hook_name = $is_new_post ? 'stackboost_directory_staff_created' : 'stackboost_directory_staff_updated';
+			/**
+			 * Fires after a staff directory entry is created or updated via WP Admin.
+			 *
+			 * @param int       $post_id  The staff post ID.
+			 * @param \stdClass $employee The structured employee data object.
+			 * @param array     $data     Empty array for admin meta box saves.
+			 * @param string    $actor    The actor display name.
+			 */
+			do_action( $hook_name, (int) $post_id, $employee, array(), $actor );
+		}
 	}
 
 	/**
@@ -416,7 +507,15 @@ class MetaBoxes {
 			return;
 		}
 
-		if ( $this->location_post_type === get_post_type( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+			return;
+		}
+
+		if ( $this->location_post_type !== get_post_type( $post_id ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 
@@ -440,5 +539,24 @@ class MetaBoxes {
 		$is_complete             = ! empty( $address_line1 ) && ! empty( $city ) && ! empty( $state ) && ! empty( $zip );
 		$needs_completion_status = $is_complete ? 'no' : 'yes';
 		update_post_meta( $post_id, '_needs_completion', $needs_completion_status );
+
+		$directory_service = \StackBoost\ForSupportCandy\Services\DirectoryService::get_instance();
+		$location          = $directory_service->get_location( (int) $post_id );
+		if ( $location ) {
+			$current_user = wp_get_current_user();
+			$actor        = ( $current_user && $current_user->display_name )
+				? sanitize_text_field( $current_user->display_name )
+				: __( 'System', 'stackboost-for-supportcandy' );
+
+			/**
+			 * Fires after a directory location is updated via WP Admin.
+			 *
+			 * @param int       $post_id  The location post ID.
+			 * @param \stdClass $location The structured location object.
+			 * @param array     $data     Empty array for admin meta box saves.
+			 * @param string    $actor    The actor display name.
+			 */
+			do_action( 'stackboost_directory_location_updated', (int) $post_id, $location, array(), $actor );
+		}
 	}
 }

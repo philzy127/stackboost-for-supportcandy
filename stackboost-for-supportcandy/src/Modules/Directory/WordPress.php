@@ -166,6 +166,21 @@ class WordPress {
 
 		// Enqueue scripts for the staff CPT add/edit screens.
 		if ( 'post' === $screen->base && isset( $this->core->cpts->post_type ) && $this->core->cpts->post_type === $screen->post_type ) {
+			// Enqueue bundled SelectWoo for searchable Supervisor Name selector (with custom entry support).
+			wp_enqueue_style(
+				'stackboost-select2-css',
+				\STACKBOOST_PLUGIN_URL . 'assets/libraries/selectwoo/css/selectWoo.min.css',
+				[],
+				\STACKBOOST_VERSION
+			);
+			wp_enqueue_script(
+				'stackboost-select2-js',
+				\STACKBOOST_PLUGIN_URL . 'assets/libraries/selectwoo/js/selectWoo.full.min.js',
+				[ 'jquery' ],
+				\STACKBOOST_VERSION,
+				true
+			);
+
 			// Enqueue phone formatting script.
 			wp_enqueue_script(
 				'stackboost-admin-phone-format',
@@ -284,13 +299,18 @@ class WordPress {
 		$has_directory_block     = is_a( $post, 'WP_Post' ) && has_block( 'stackboost/directory', $post );
 		$has_directory_feature   = $has_directory_shortcode || $has_directory_block;
 
-		$has_ticket_shortcode    = is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'wpsc_ticket' );
+		$has_ticket_shortcode    = is_a( $post, 'WP_Post' ) && (
+			has_shortcode( $post->post_content, 'wpsc_ticket' ) ||
+			has_shortcode( $post->post_content, 'supportcandy' ) ||
+			has_shortcode( $post->post_content, 'wpsc_open_ticket' )
+		);
 
 		// Enqueue Util Script (Shared functionality like Copy to Clipboard, Toast).
 		// Load if either the Directory or the Ticket Widget is present.
 		if ( $has_directory_feature || $has_ticket_shortcode ) {
 			wp_enqueue_style( 'stackboost-util' );
 			wp_enqueue_script( 'stackboost-util' );
+			wp_enqueue_style( 'dashicons' );
 
 			// Check for debug mode from global settings
 			$settings      = get_option( 'stackboost_settings', [] );
@@ -456,9 +476,23 @@ class WordPress {
 					case 'staff':
 						$staff_list_table = new StaffListTable( $this->core->cpts->post_type );
 						$staff_list_table->prepare_items();
+						$current_post_status = Request::get_request( 'post_status', '', 'key' );
+						$current_orderby     = Request::get_request( 'orderby', '', 'text' );
+						$current_order       = Request::get_request( 'order', '', 'key' );
 						?>
 						<div class="stackboost-card stackboost-card-connected">
-							<form method="post">
+							<form method="get">
+								<input type="hidden" name="page" value="stackboost-directory" />
+								<input type="hidden" name="tab" value="staff" />
+								<?php if ( ! empty( $current_post_status ) ) : ?>
+									<input type="hidden" name="post_status" value="<?php echo esc_attr( $current_post_status ); ?>" />
+								<?php endif; ?>
+								<?php if ( ! empty( $current_orderby ) ) : ?>
+									<input type="hidden" name="orderby" value="<?php echo esc_attr( $current_orderby ); ?>" />
+								<?php endif; ?>
+								<?php if ( ! empty( $current_order ) ) : ?>
+									<input type="hidden" name="order" value="<?php echo esc_attr( $current_order ); ?>" />
+								<?php endif; ?>
 								<?php
 								$staff_list_table->views();
 								$staff_list_table->search_box( 'search', 'search_id' );
@@ -832,6 +866,19 @@ class WordPress {
 						case 'email_address':
 							$value = $staff_member->email;
 							break;
+						case 'supervisor_name':
+							$value = $staff_member->supervisor_name;
+							break;
+						case 'supervisor_email':
+							if ( ! empty( $staff_member->supervisor_email ) ) {
+								$value   = sprintf(
+									'<a href="mailto:%s">%s</a>',
+									esc_attr( $staff_member->supervisor_email ),
+									esc_html( $staff_member->supervisor_email )
+								);
+								$is_html = true;
+							}
+							break;
 						case 'location':
 							$value = $staff_member->location_name;
 							break;
@@ -904,6 +951,29 @@ class WordPress {
 					<h2><?php echo esc_html__( 'Contact Information', 'stackboost-for-supportcandy' ); ?></h2>
 
 					<?php
+					$show_other_tickets = (
+						class_exists( '\WPSC_Individual_Ticket' ) &&
+						'agent' === \WPSC_Individual_Ticket::$view_profile &&
+						method_exists( '\WPSC_Individual_Ticket', 'has_ticket_cap' ) &&
+						\WPSC_Individual_Ticket::has_ticket_cap( 'view' )
+					);
+
+					if ( $show_other_tickets ) {
+						$other_tickets_nonce = wp_create_nonce( 'wpsc_get_rb_other_tickets' );
+						$other_tickets_label = __( 'All other tickets from this user', 'stackboost-for-supportcandy' );
+						?>
+						<span
+							class="stackboost-widget-other-tickets dashicons dashicons-tickets"
+							role="button"
+							tabindex="0"
+							title="<?php echo esc_attr( $other_tickets_label ); ?>"
+							aria-label="<?php echo esc_attr( $other_tickets_label ); ?>"
+							onclick="if (typeof wpsc_get_rb_other_tickets === 'function') { wpsc_get_rb_other_tickets(this, <?php echo absint( $ticket->id ); ?>, '<?php echo esc_js( $other_tickets_nonce ); ?>'); }"
+							onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"
+						></span>
+						<?php
+					}
+
 					if ( $staff_member && $this->can_user_edit() ) {
 						$edit_link = get_edit_post_link( $staff_member->id );
 
@@ -936,6 +1006,24 @@ class WordPress {
 				</div>
 			</div>
 			<style>
+				/* Contact Widget Header Action Icon */
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					font-size: 16px;
+					width: 16px;
+					height: 16px;
+					line-height: 1;
+					color: inherit;
+					cursor: pointer;
+					margin-left: 5px;
+					transition: opacity 0.15s ease;
+				}
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets:hover,
+				.stackboost-contact-widget .wpsc-widget-header .stackboost-widget-other-tickets:focus {
+					opacity: 0.75;
+				}
 				/* Simple Lightbox Styles for Admin Widget */
 				#stackboost-widget-modal {
 					display: none;
